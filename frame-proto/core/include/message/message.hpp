@@ -4,6 +4,8 @@
 #pragma once
 
 #include <cstdint>
+#include <cstddef>
+#include <span>
 
 namespace mp {
 
@@ -29,7 +31,7 @@ public:
   std::uint8_t seq{0};
 
   Message() = default;
-  Message(std::uint8_t seq_n = 0) : seq(seq_n) {}
+  Message(std::uint8_t seq_n) : seq(seq_n) {}
   virtual ~Message() = default;
 
   /**
@@ -40,7 +42,7 @@ public:
   /**
    * @brief Retruns the size of payload (MessageType dependent)
    */
-  virtual std::size_t serialized_size() = 0;
+  virtual std::size_t serialized_size() const = 0;
 
   /**
    * @brief Serialize message fields into payload

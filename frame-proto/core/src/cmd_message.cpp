@@ -1,7 +1,7 @@
 /**
  * @file cmd_message.cpp
  */
-#include "message/message.cpp"
+#include "message/cmd_message.hpp"
 
 namespace mp {
 
@@ -22,8 +22,8 @@ CodecError CmdMessage::serialize(std::span<std::uint8_t> out) const {
 
   out[0] = static_cast<std::uint8_t>(id);
 
-  for (int i = 0; i < kCmdArgMaxLen; i++) {
-    out[kCmdArgMaxLen - 1 - i] = arg.byte[i];
+  for (std::size_t i = 0; i < kCmdArgMaxLen; i++) {
+    out[i + 1] = arg.byte[i];
   }
 
   return CodecError::Ok;
@@ -41,8 +41,8 @@ CodecError CmdMessage::deserialize(std::span<const std::uint8_t> in) {
 
   id = static_cast<CmdId>(in[0]);
 
-  for (int i = 0; i < kCmdArgMaxLen; i++) {
-    arg.byte[arg.byte.size() - i] = in[++i];
+  for (std::size_t i = 0; i < kCmdArgMaxLen; i++) {
+    arg.byte[i] = in[i + 1];
   }
 
   return CodecError::Ok;

@@ -21,7 +21,7 @@ enum class CmdId : std::uint8_t {
 };
 
 struct CmdArg {
-  std::array<std::uint8_t, kCmdArgMaxLen> byte{0};
+  std::array<std::uint8_t, kCmdArgMaxLen> byte{};
 };
 
 class CmdMessage final : public Message {
@@ -45,7 +45,7 @@ public:
   }
 
   MessageType type() const override { return MessageType::Cmd; }
-  std::size_t serialized_size() override { return 1 + kCmdArgMaxLen; }
+  std::size_t serialized_size() const override { return 1 + kCmdArgMaxLen; }
 
   CodecError serialize(std::span<std::uint8_t> out) const override;
   CodecError deserialize(std::span<const std::uint8_t> in) override;
