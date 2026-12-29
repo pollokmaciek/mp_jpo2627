@@ -29,7 +29,7 @@ public:
   std::uint8_t seq{0};
 
   Message() = default;
-  Message(std::uint8_t seq_num = 0) : seq(seq_num) {}
+  Message(std::uint8_t seq_n = 0) : seq(seq_n) {}
   virtual ~Message() = default;
 
   /**
