@@ -4,8 +4,6 @@
 #pragma once
 
 #include "message/message.hpp"
-#include "message/ack_message.hpp"
-#include "message/cmd_message.hpp"
 
 namespace mp {
 
