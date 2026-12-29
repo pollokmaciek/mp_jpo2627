@@ -37,7 +37,10 @@ public:
    */
   virtual MessageType type() const = 0;
 
-  virtual std::uint8_t serialized_size() = 0;
+  /**
+   * @brief Retruns the size of payload (MessageType dependent)
+   */
+  virtual std::size_t serialized_size() = 0;
 
   /**
    * @brief Serialize message fields into payload
