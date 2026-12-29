@@ -46,7 +46,6 @@ public:
    *       - .bytes_written > 0 - on success
    *       - .bytes_written == 0 & different error code - on failure
    */
-  
   static EncodeResult encode(const Message &msg, std::span<std::uint8_t> out);
 };
 } /* namespace mp */
