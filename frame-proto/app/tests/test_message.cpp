@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "message/cmd_message.hpp"
+#include "message/ack_message.hpp"
 #include "message/message.hpp"
 
 TEST(CmdMessageTest, SerializeBytes) {
@@ -73,4 +74,75 @@ TEST(CmdMessageTest, Validation) {
   EXPECT_EQ(err1, mp::CodecError::BufferTooSmall);
   EXPECT_EQ(err2, mp::CodecError::InvalidLength);
   EXPECT_EQ(err3, mp::CodecError::InvalidArg);
+}
+
+TEST(AckMessageTest, Serialize) {
+  /* Arrange */
+  const mp::AckMessage msg{7, 6, mp::AckId::Busy};
+  std::array<std::uint8_t, 2> buf{};
+
+  /* Act */
+  const mp::CodecError err = msg.serialize(buf);
+
+  /* Assert */
+  EXPECT_EQ(err, mp::CodecError::Ok);
+  EXPECT_EQ(buf[0], msg.ack_seq);
+  EXPECT_EQ(buf[1], static_cast<std::uint8_t>(msg.id));
+}
+
+TEST(AckMessageTest, RoundTrip) {
+  /* Arrange */
+  const mp::AckMessage msg_tx {5, 6, mp::AckId::InvalidArg};
+  std::array<std::uint8_t, 2> buf{};
+  mp::AckMessage msg_rx {6};
+
+  /* Act */
+  const mp::CodecError err_rx = msg_tx.serialize(buf);
+  const mp::CodecError err_tx = msg_rx.deserialize(buf);
+
+  /* Assert */
+  EXPECT_EQ(err_rx, mp::CodecError::Ok);
+  EXPECT_EQ(err_tx, mp::CodecError::Ok);
+  EXPECT_EQ(msg_rx.ack_seq, msg_tx.ack_seq);
+  EXPECT_EQ(msg_rx.id, msg_tx.id);
+}
+
+TEST(AckMessageTest, Validation) {
+  /* Arrange */
+  const mp::AckMessage msg1{8, 9, mp::AckId::Ok};
+  std::array<std::uint8_t, 1> buf1{};
+
+  const std::array<std::uint8_t, 3> buf2{4, 3, 2};
+  mp::AckMessage msg2{11};
+
+  const std::array<std::uint8_t, 2> buf3 = {0xAA, 0x12};
+  mp::AckMessage msg3 {12};
+
+  /* Act */
+  const mp::CodecError err1 = msg1.serialize(buf1);
+  const mp::CodecError err2 = msg2.deserialize(buf2);
+  const mp::CodecError err3 = msg3.deserialize(buf3);
+
+  /* Assert */
+  EXPECT_EQ(err1, mp::CodecError::BufferTooSmall);
+  EXPECT_EQ(err2, mp::CodecError::InvalidLength);
+  EXPECT_EQ(err3, mp::CodecError::InvalidArg);
+}
+
+TEST(MessageTest, Polymorphism) {
+
+  auto check_via_base = [&](const mp::Message &msg,
+                            mp::MessageType expected_type,
+                            std::size_t expected_size) {
+    std::array<std::uint8_t, 64> buf{};
+    EXPECT_EQ(msg.type(), expected_type);
+    EXPECT_EQ(msg.serialized_size(), expected_size);
+    EXPECT_EQ(msg.serialize(buf), mp::CodecError::Ok);
+  };
+
+  const mp::CmdMessage cmd{1, mp::CmdId::Get, {.byte = {0x0A, 0x0B, 0x0C}}};
+  const mp::AckMessage ack{2, 1, mp::AckId::Busy};
+
+  check_via_base(cmd, mp::MessageType::Cmd, 4);
+  check_via_base(ack, mp::MessageType::Ack, 2);
 }
