@@ -52,3 +52,25 @@ TEST(CmdMessageTest, RoundTrip) {
   EXPECT_TRUE(std::ranges::equal(msg_tx.arg.byte, args));
   EXPECT_TRUE(std::ranges::equal(msg_tx.arg.byte, msg_rx.arg.byte));
 }
+
+TEST(CmdMessageTest, Validation) {
+  /* Arrange */
+  const mp::CmdMessage msg1{7, mp::CmdId::Reset, {.byte = {0, 1, 2}}};
+  std::array<std::uint8_t, mp::kCmdArgMaxLen> buf1{};
+
+  mp::CmdMessage msg2(8);
+  std::array<std::uint8_t, mp::kCmdArgMaxLen> buf2{};
+
+  mp::CmdMessage msg3(9);
+  const std::array<std::uint8_t, mp::kCmdArgMaxLen + 1> buf3 = {0xAA, 0xBB,
+                                                                0xCC, 0xDD};
+  /* Act */
+  const mp::CodecError err1 = msg1.serialize(buf1);
+  const mp::CodecError err2 = msg2.deserialize(buf2);
+  const mp::CodecError err3 = msg3.deserialize(buf3);
+
+  /* Assert */
+  EXPECT_EQ(err1, mp::CodecError::BufferTooSmall);
+  EXPECT_EQ(err2, mp::CodecError::InvalidLength);
+  EXPECT_EQ(err3, mp::CodecError::InvalidArg);
+}

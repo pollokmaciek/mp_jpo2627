@@ -17,7 +17,7 @@ constexpr bool is_valid_id(std::uint8_t raw) {
 
 CodecError CmdMessage::serialize(std::span<std::uint8_t> out) const {
   if (out.size() < serialized_size()) {
-    return CodecError::InvalidLength;
+    return CodecError::BufferTooSmall;
   }
 
   out[0] = static_cast<std::uint8_t>(id);
