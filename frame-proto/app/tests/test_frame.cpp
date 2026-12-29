@@ -56,7 +56,8 @@ TEST(FrameCodecTest, Validation) {
   /* Arrange */
   mp::CmdMessage cmd{2, mp::CmdId::Get, {.byte = {}}};
   std::array<std::uint8_t, 5> buf_too_small{};
-    std::array<std::uint8_t, mp::FrameCodec::kMaxFrameSize> buf{};
+  std::array<std::uint8_t, mp::FrameCodec::kMaxFrameSize> buf{};
+  
   /* Act */
   mp::EncodeResult enc_too_small = mp::FrameCodec::encode(cmd, buf_too_small);
   mp::EncodeResult enc = mp::FrameCodec::encode(cmd, buf);
