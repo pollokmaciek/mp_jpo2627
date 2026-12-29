@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "message/cmd_message.hpp"
+#include "message/message.hpp"
 
 TEST(CmdMessageTest, SerializeBytes) {
   /* Arrange */
@@ -28,4 +29,26 @@ TEST(CmdMessageTest, SerializeBytes) {
   EXPECT_EQ(buf1[1], msg1.arg.byte[0]);
   EXPECT_EQ(buf1[2], msg1.arg.byte[1]);
   EXPECT_EQ(buf1[3], msg1.arg.byte[2]);
+}
+
+TEST(CmdMessageTest, RoundTrip) {
+  /* Arrange */
+  const std::array<std::uint8_t, mp::kCmdArgMaxLen> args = {0xAA, 0xBB, 0xCC};
+  const mp::CmdArg arg_rx = {
+      .byte = args,
+  };
+  const mp::CmdMessage msg_rx(7, mp::CmdId::Get, arg_rx);
+  mp::CmdMessage msg_tx(8);
+  std::array<std::uint8_t, mp::kCmdArgMaxLen + 1> buf{};
+
+  /* Act */
+  const mp::CodecError err_rx = msg_rx.serialize(buf);
+  const mp::CodecError err_tx = msg_tx.deserialize(buf);
+
+  /* Assert */
+  EXPECT_EQ(err_rx, mp::CodecError::Ok);
+  EXPECT_EQ(err_tx, mp::CodecError::Ok);
+  EXPECT_EQ(msg_tx.id, msg_rx.id);
+  EXPECT_TRUE(std::ranges::equal(msg_tx.arg.byte, args));
+  EXPECT_TRUE(std::ranges::equal(msg_tx.arg.byte, msg_rx.arg.byte));
 }

@@ -37,11 +37,11 @@ public:
   static CmdMessage set_cmd(std::uint8_t seq_n, const CmdArg &carg) {
     return CmdMessage(seq_n, CmdId::Set, carg);
   }
-  static CmdMessage get_cmd(std::uint8_t seq_n) {
-    return CmdMessage(seq_n, CmdId::Get);
+  static CmdMessage get_cmd(std::uint8_t seq_n, const CmdArg &carg) {
+    return CmdMessage(seq_n, CmdId::Get, carg);
   }
-  static CmdMessage reset_cmd(std::uint8_t seq_n) {
-    return CmdMessage(seq_n, CmdId::Reset);
+  static CmdMessage reset_cmd(std::uint8_t seq_n, const CmdArg &carg) {
+    return CmdMessage(seq_n, CmdId::Reset, carg);
   }
 
   MessageType type() const override { return MessageType::Cmd; }
