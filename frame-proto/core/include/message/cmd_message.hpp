@@ -8,8 +8,11 @@
 #include <cstdint>
 #include <cstddef>
 #include <span>
+#include <array>
 
 namespace mp {
+
+constexpr std::size_t kCmdArgMaxLen = 3;
 
 enum class CmdId : std::uint8_t {
   Set = 0x01,
@@ -18,9 +21,7 @@ enum class CmdId : std::uint8_t {
 };
 
 struct CmdArg {
-  std::uint8_t byte0{0};
-  std::uint8_t byte1{0};
-  std::uint8_t byte2{0};
+  std::array<std::uint8_t, kCmdArgMaxLen> byte{0};
 };
 
 class CmdMessage final : public Message {
@@ -44,7 +45,7 @@ public:
   }
 
   MessageType type() const override { return MessageType::Cmd; }
-  std::size_t serialized_size() override { return 4; }
+  std::size_t serialized_size() override { return 1 + kCmdArgMaxLen; }
 
   CodecError serialize(std::span<std::uint8_t> out) const override;
   CodecError deserialize(std::span<const std::uint8_t> in) override;
