@@ -4,6 +4,8 @@
 #include "frame/frame_parser.hpp"
 #include "frame/frame_codec.hpp"
 #include "frame/crc16.hpp"
+#include "message/ack_message.hpp"
+#include "message/cmd_message.hpp"
 #include "message/message.hpp"
 
 #include <span>
@@ -85,7 +87,7 @@ ParseStatusInfo FrameParser::feed(std::uint8_t byte, AnyMessage &out) {
     break;
   }
   case State::CrcHi: {
-    m_rx.crc = static_cast<std::uint16_t>(m_rx.crc | (static_cast<std::uint8_t>(byte) << 8U));
+    m_rx.crc = static_cast<std::uint16_t>(m_rx.crc | (static_cast<std::uint16_t>(byte) << 8U));
 
     if (m_rx.crc != m_crc) {
       reset();
@@ -106,7 +108,29 @@ ParseStatusInfo FrameParser::feed(std::uint8_t byte, AnyMessage &out) {
 }
 
 CodecError FrameParser::decode(AnyMessage &out) const {
-  return CodecError::Ok;
+  const std::span<const std::uint8_t> payload(m_rx.payload.data(), m_rx.len);
+
+  switch (static_cast<MessageType>(m_rx.type)) {
+  case MessageType::Cmd: {
+    auto &msg = out.emplace<CmdMessage>(m_rx.seq);
+    const CodecError err = msg.deserialize(payload);
+    if (err != CodecError::Ok) {
+      out = std::monostate{};
+    }
+    return err;
+  }  
+  case MessageType::Ack: {
+    auto &msg = out.emplace<AckMessage>(m_rx.seq);
+    const CodecError err = msg.deserialize(payload);
+    if (err != CodecError::Ok) {
+      out = std::monostate{};
+    }
+    return err;
+  } 
+  default:
+    out = std::monostate{};
+    return CodecError::UnkownType;
+  }
 }
 
 } /* namespace mp */
