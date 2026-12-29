@@ -37,6 +37,16 @@ public:
   static constexpr std::size_t kMaxPayloadSize = 64U;
   static constexpr std::size_t kMaxFrameSize = kOverHead + kMaxPayloadSize;
 
+  /**
+   * @brief Encode the message, adds header and crc16
+   * @param msg Message (any deprived message object)
+   * @param out Output buffer for encoded message
+   * @return EncodeResult
+   *       - .error == mp::CodecError::Ok - on success
+   *       - .bytes_written > 0 - on success
+   *       - .bytes_written == 0 & different error code - on failure
+   */
+  
   static EncodeResult encode(const Message &msg, std::span<std::uint8_t> out);
 };
 } /* namespace mp */
