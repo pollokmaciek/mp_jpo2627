@@ -13,10 +13,6 @@
 
 namespace mp {
 
-namespace {
-
-} /* namespace */
-
 void FrameParser::reset() {
   m_rx = {};
   m_state = State::WaitSof0;
