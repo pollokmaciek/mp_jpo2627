@@ -13,6 +13,7 @@ FetchContent_MakeAvailable(googletest)
 
 add_executable(protocol_tests
     test_message.cpp
+    test_frame.cpp
 )
 
 target_link_libraries(protocol_tests
