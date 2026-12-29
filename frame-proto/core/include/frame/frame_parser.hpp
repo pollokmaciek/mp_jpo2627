@@ -65,6 +65,6 @@ private:
   RxData m_rx{};
   State m_state{State::WaitSof0};
   std::size_t m_payload_idx{0};
-  std::uint16_t m_crc_calc{0xFFFFU};
+  std::uint16_t m_crc{0xFFFFU};
 };
 } /* namespace mp */
