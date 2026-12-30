@@ -168,6 +168,7 @@ TEST(FrameTest, GluedFramesWithNoise) {
 
   std::uint8_t cnt{0};
   std::size_t current_offset{0};
+
   /* Act */
   const mp::EncodeResult enc1 = mp::FrameCodec::encode(cmdtx, buf);
   current_offset += enc1.bytes_written;
@@ -204,4 +205,68 @@ TEST(FrameTest, GluedFramesWithNoise) {
   EXPECT_EQ(enc1.error, mp::CodecError::Ok);
   EXPECT_EQ(enc2.error, mp::CodecError::Ok);
   EXPECT_EQ(cnt, 2);
+}
+
+TEST(FrameTest, ParserFsmValidation) {
+  /* Arrange */
+  const mp::AckMessage acktx{0x1A, 0x19, mp::AckId::Ok};
+  
+  const std::array<std::uint8_t, 3> inv_ver = {
+      mp::FrameCodec::kSof0,
+      mp::FrameCodec::kSof1,
+      0x02,
+  };
+
+  std::array<std::uint8_t, 2 * mp::FrameCodec::kMaxFrameSize + inv_ver.size()> buf{};
+  std::size_t offset{0};
+
+  mp::FrameParser parser;
+  mp::AnyMessage msgrx;
+  mp::ParseStatusInfo ret{};
+
+  std::uint8_t ack_cnt{0};
+  std::uint8_t crc_err_cnt{0};
+  std::uint8_t arg_err_cnt{0};
+
+  /* Act */
+  const mp::EncodeResult enc1 = mp::FrameCodec::encode(acktx, buf);
+  buf[6]++; // for invalid CRC
+  offset += enc1.bytes_written;
+  std::ranges::copy(inv_ver, std::span{buf}.subspan(offset).begin());
+  offset += inv_ver.size();
+
+  const mp::EncodeResult enc2 =
+      mp::FrameCodec::encode(acktx, std::span{buf}.subspan(offset));
+
+  const std::size_t total_written = offset + enc2.bytes_written;
+
+  for (std::size_t i = 0; i < total_written; i++) {
+    ret = parser.feed(buf[i], msgrx);
+
+    if (ret.status == mp::ParseStatus::FrameReady) {
+      if (auto *ackrx = std::get_if<mp::AckMessage>(&msgrx)) {
+        EXPECT_EQ(ackrx->type(), acktx.type());
+        EXPECT_EQ(ackrx->seq, acktx.seq);
+        EXPECT_EQ(ackrx->id, acktx.id);
+        EXPECT_EQ(ackrx->ack_seq, acktx.ack_seq);
+        ack_cnt++;
+      } else {
+        ADD_FAILURE(); 
+      }
+    } else if (ret.status == mp::ParseStatus::Error) {
+      if (ret.error == mp::CodecError::InvalidArg) {
+        arg_err_cnt++;  
+      } 
+      if (ret.error == mp::CodecError::InvalidCrc) {
+        crc_err_cnt++;
+      }
+    }
+  }
+
+  /* Assert */
+  EXPECT_EQ(enc1.error, mp::CodecError::Ok);
+  EXPECT_EQ(enc2.error, mp::CodecError::Ok);
+  EXPECT_EQ(ack_cnt, 1);
+  EXPECT_EQ(crc_err_cnt, 1);
+  EXPECT_EQ(arg_err_cnt, 1);
 }
