@@ -5,6 +5,7 @@
 
 #include "message/ack_message.hpp"
 #include "message/cmd_message.hpp"
+#include "message/ctrl_message.hpp"
 #include "message/message.hpp"
 #include "frame_codec.hpp"
 
@@ -12,7 +13,7 @@
 
 namespace mp {
 
-using AnyMessage = std::variant<std::monostate, CmdMessage, AckMessage>;
+using AnyMessage = std::variant<std::monostate, CmdMessage, AckMessage, CtrlMessage>;
 
 enum class ParseStatus : std::uint8_t {
   InProgress = 0,

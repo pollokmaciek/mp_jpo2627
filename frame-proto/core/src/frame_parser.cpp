@@ -121,7 +121,15 @@ CodecError FrameParser::decode(AnyMessage &out) const {
       out = std::monostate{};
     }
     return err;
-  } 
+  }
+  case MessageType::Ctrl: {
+    auto &msg = out.emplace<CtrlMessage>(m_rx.seq);
+    const CodecError err = msg.deserialize(payload);
+    if (err != CodecError::Ok) {
+      out = std::monostate{};
+    }
+    return err;
+  }
   default:
     out = std::monostate{};
     return CodecError::UnkownType;
