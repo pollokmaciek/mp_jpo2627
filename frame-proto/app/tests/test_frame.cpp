@@ -150,3 +150,58 @@ TEST(FrameTest, GluedFramesReceived) {
   EXPECT_EQ(enc2.error, mp::CodecError::Ok);
   EXPECT_EQ(cnt, 2);
 }
+
+TEST(FrameTest, GluedFramesWithNoise) {
+  /* Arrange */
+  const mp::CmdArg cmdargtx = {.byte = {0xAA, 0xBB, 0xCC}};
+  const mp::CmdMessage cmdtx{1, mp::CmdId::Get, cmdargtx};
+  const mp::AckMessage acktx{2, 3, mp::AckId::Busy};
+
+  std::array<std::uint8_t, 9> noise = {
+      mp::FrameCodec::kSof0, 0xAB, mp::FrameCodec::kSof0,
+      3, 4, 5, 6, 7, 8};
+  std::array<std::uint8_t, 2 * mp::FrameCodec::kMaxFrameSize + noise.size()> buf{};
+  
+  mp::FrameParser parser;
+  mp::ParseStatusInfo ret{};
+  mp::AnyMessage msgrx;
+
+  std::uint8_t cnt{0};
+  std::size_t current_offset{0};
+  /* Act */
+  const mp::EncodeResult enc1 = mp::FrameCodec::encode(cmdtx, buf);
+  current_offset += enc1.bytes_written;
+
+  std::ranges::copy(noise, std::span{buf}.subspan(current_offset).begin());
+  current_offset += noise.size();
+
+  const mp::EncodeResult enc2 =
+      mp::FrameCodec::encode(acktx, std::span{buf}.subspan(current_offset));
+  const std::size_t total_written = current_offset + enc2.bytes_written;
+
+  for (std::size_t i = 0; i < total_written; i++) {
+    ret = parser.feed(buf[i], msgrx);
+    if (ret.status == mp::ParseStatus::FrameReady) {
+
+      if (auto *cmdrx = std::get_if<mp::CmdMessage>(&msgrx)) {
+        EXPECT_EQ(cmdrx->type(), cmdtx.type());
+        EXPECT_EQ(cmdrx->seq, cmdtx.seq);
+        EXPECT_EQ(cmdrx->id, cmdtx.id);
+        EXPECT_TRUE(std::ranges::equal(cmdrx->arg.byte, cmdtx.arg.byte));
+        cnt++;
+      } else if (auto *ackrx = std::get_if<mp::AckMessage>(&msgrx)) {
+        EXPECT_EQ(ackrx->type(), acktx.type());
+        EXPECT_EQ(ackrx->seq, acktx.seq);
+        EXPECT_EQ(ackrx->id, acktx.id);
+        EXPECT_EQ(ackrx->ack_seq, acktx.ack_seq);
+        cnt++;
+      } else {
+        ADD_FAILURE();
+      }
+    }
+  }
+  /* Assert */
+  EXPECT_EQ(enc1.error, mp::CodecError::Ok);
+  EXPECT_EQ(enc2.error, mp::CodecError::Ok);
+  EXPECT_EQ(cnt, 2);
+}
