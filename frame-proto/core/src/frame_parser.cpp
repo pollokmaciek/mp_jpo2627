@@ -9,7 +9,6 @@
 #include "message/message.hpp"
 
 #include <span>
-#include <utility>
 
 namespace mp {
 

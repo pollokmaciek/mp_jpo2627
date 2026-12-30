@@ -68,3 +68,85 @@ TEST(FrameCodecTest, Validation) {
   EXPECT_EQ(enc.error, mp::CodecError::Ok);
   EXPECT_EQ(enc.bytes_written, mp::FrameCodec::kOverHead + cmd.serialized_size());
 }
+
+TEST(FrameTest, RoundTrip) {
+  /* Arrange */
+  const mp::CmdMessage cmd_tx{6, mp::CmdId::Reset, {.byte = {0, 1, 2}}};
+  std::array<std::uint8_t, mp::FrameCodec::kMaxFrameSize> buf_tx{};
+
+  mp::FrameParser parser;
+  mp::AnyMessage msg_rx;
+  mp::ParseStatusInfo ret{};
+  std::uint8_t cnt{0};
+
+  /* Act */
+  const mp::EncodeResult enc_tx = mp::FrameCodec::encode(cmd_tx, buf_tx);
+
+  for (std::size_t i = 0; i < enc_tx.bytes_written; i++) {
+    ret = parser.feed(buf_tx[i], msg_rx);
+    if (ret.status == mp::ParseStatus::FrameReady) {
+      if (auto *cmd_rx = std::get_if<mp::CmdMessage>(&msg_rx)) {
+        EXPECT_EQ(cmd_rx->type(), cmd_tx.type());
+        EXPECT_TRUE(std::ranges::equal(cmd_rx->arg.byte, cmd_tx.arg.byte));
+        cnt = 1;
+      } else if (auto *ack_rx = std::get_if<mp::AckMessage>(&msg_rx)) {
+        cnt = 2;
+      } else {
+        cnt = 3;
+      }
+    }
+  }
+
+  /* Assert */
+  EXPECT_EQ(enc_tx.error, mp::CodecError::Ok);
+  EXPECT_EQ(ret.status, mp::ParseStatus::FrameReady);
+  EXPECT_EQ(cnt, 1);
+}
+
+TEST(FrameTest, GluedFramesReceived) {
+  /* Arrange */
+  const mp::CmdArg cmdargtx = {.byte = {0xAA, 0xBB, 0xCC}};
+  const mp::CmdMessage cmdtx{1, mp::CmdId::Get, cmdargtx};
+  const mp::AckMessage acktx{2, 3, mp::AckId::Busy};
+
+  std::array<std::uint8_t, 2 * mp::FrameCodec::kMaxFrameSize> buf{};
+
+  mp::FrameParser parser;
+  mp::ParseStatusInfo ret{};
+  mp::AnyMessage msgrx;
+
+  std::uint8_t cnt{0};
+
+  /* Act */
+  const mp::EncodeResult enc1 = mp::FrameCodec::encode(cmdtx, buf);
+  const mp::EncodeResult enc2 =
+      mp::FrameCodec::encode(acktx, std::span{buf}.subspan(enc1.bytes_written));
+
+  const std::size_t total_written = enc1.bytes_written + enc2.bytes_written;
+
+  for (std::size_t i = 0; i < total_written; i++) {
+    ret = parser.feed(buf[i], msgrx);
+    if (ret.status == mp::ParseStatus::FrameReady) {
+
+      if (auto *cmdrx = std::get_if<mp::CmdMessage>(&msgrx)) {
+        EXPECT_EQ(cmdrx->type(), cmdtx.type());
+        EXPECT_EQ(cmdrx->seq, cmdtx.seq);
+        EXPECT_EQ(cmdrx->id, cmdtx.id);
+        EXPECT_TRUE(std::ranges::equal(cmdrx->arg.byte, cmdtx.arg.byte));
+        cnt++;
+      } else if (auto *ackrx = std::get_if<mp::AckMessage>(&msgrx)) {
+        EXPECT_EQ(ackrx->type(), acktx.type());
+        EXPECT_EQ(ackrx->seq, acktx.seq);
+        EXPECT_EQ(ackrx->id, acktx.id);
+        EXPECT_EQ(ackrx->ack_seq, acktx.ack_seq);
+        cnt++;
+      } else {
+        ADD_FAILURE();
+      }
+    }
+  }
+  /* Assert */
+  EXPECT_EQ(enc1.error, mp::CodecError::Ok);
+  EXPECT_EQ(enc2.error, mp::CodecError::Ok);
+  EXPECT_EQ(cnt, 2);
+}
