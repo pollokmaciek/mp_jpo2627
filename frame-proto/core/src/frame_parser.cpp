@@ -4,8 +4,7 @@
 #include "frame/frame_parser.hpp"
 #include "frame/frame_codec.hpp"
 #include "frame/crc16.hpp"
-#include "message/ack_message.hpp"
-#include "message/cmd_message.hpp"
+
 #include "message/message.hpp"
 
 #include <span>
@@ -124,6 +123,14 @@ CodecError FrameParser::decode(AnyMessage &out) const {
   }
   case MessageType::Ctrl: {
     auto &msg = out.emplace<CtrlMessage>(m_rx.seq);
+    const CodecError err = msg.deserialize(payload);
+    if (err != CodecError::Ok) {
+      out = std::monostate{};
+    }
+    return err;
+  }
+  case MessageType::Data: {
+    auto &msg = out.emplace<DataMessage>(m_rx.seq);
     const CodecError err = msg.deserialize(payload);
     if (err != CodecError::Ok) {
       out = std::monostate{};

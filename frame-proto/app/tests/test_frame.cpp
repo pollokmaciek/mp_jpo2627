@@ -12,6 +12,7 @@
 #include "message/cmd_message.hpp"
 #include "message/ack_message.hpp"
 #include "message/ctrl_message.hpp"
+#include "message/data_message.hpp"
 #include "message/message.hpp"
 
 #include "frame/frame_codec.hpp"
@@ -300,6 +301,40 @@ TEST(FrameTest, CtrlCmdFraming) {
     }
   }
 
+  /* Assert */
+  EXPECT_EQ(enc.error, mp::CodecError::Ok);
+  EXPECT_EQ(cnt, 1);
+}
+
+TEST(FrameTest, DataMessageFraming) {
+  /* Arrange */
+  const std::array<std::uint8_t, mp::DataMessage::kMaxDataLen> dtx = {0x01, 0xAA, 0xBB};
+  const mp::DataMessage mtx{0xAA, dtx};
+
+  std::array<std::uint8_t, mp::FrameCodec::kMaxFrameSize> buf{};
+  mp::FrameParser parser;
+  mp::AnyMessage mrx{};
+  mp::ParseStatusInfo ret{};
+  std::uint8_t cnt{0};
+
+  /* Act */
+  mp::EncodeResult enc = mp::FrameCodec::encode(mtx, buf);
+  const std::size_t total_written = enc.bytes_written;
+
+  for (std::size_t i = 0; i < total_written; i++) {
+    ret = parser.feed(buf[i], mrx);
+
+    if (ret.status == mp::ParseStatus::FrameReady) {
+      if (auto *datarx = std::get_if<mp::DataMessage>(&mrx)) {
+        EXPECT_EQ(datarx->seq, mtx.seq);
+        EXPECT_EQ(datarx->serialized_size(), mtx.serialized_size());
+        EXPECT_TRUE(std::ranges::equal(datarx->payload(), dtx));
+        cnt++;
+      } else {
+        ADD_FAILURE();
+      }
+    }
+  }
   /* Assert */
   EXPECT_EQ(enc.error, mp::CodecError::Ok);
   EXPECT_EQ(cnt, 1);

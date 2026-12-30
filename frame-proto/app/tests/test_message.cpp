@@ -12,6 +12,7 @@
 #include "message/cmd_message.hpp"
 #include "message/ack_message.hpp"
 #include "message/ctrl_message.hpp"
+#include "message/data_message.hpp"
 #include "message/message.hpp"
 
 TEST(CmdMessageTest, SerializeBytes) {
@@ -177,4 +178,51 @@ TEST(CtrlMessageTest, Validation) {
   /* Assert */
   EXPECT_EQ(err1, mp::CodecError::InvalidLength);
   EXPECT_EQ(err2, mp::CodecError::InvalidArg);
+}
+
+TEST(DataMessage, RoundTrip) {
+  /* Arrange */
+  const std::array<std::uint8_t, 4> datatx = {
+      0x01, 0x02, 0x03, 0xAA};
+  const mp::DataMessage msgtx{1, datatx};
+
+  std::array<std::uint8_t, 4> buf{};
+  mp::DataMessage msgrx{2};
+
+  /* Act */
+  const mp::CodecError errtx = msgtx.serialize(buf);
+  const mp::CodecError errrx = msgrx.deserialize(buf);
+
+  /* Assert */
+  EXPECT_EQ(errtx, mp::CodecError::Ok);
+  EXPECT_EQ(errrx, mp::CodecError::Ok);
+  EXPECT_EQ(msgrx.serialized_size(), datatx.size());
+  EXPECT_TRUE(std::ranges::equal(msgrx.payload(), datatx));
+}
+
+TEST(DataMessage, Validation) {
+  /* Arrange */
+  const std::array<std::uint8_t, mp::DataMessage::kMaxDataLen> data1 = {0xAA,
+                                                                        0xBB};
+  const mp::DataMessage mtx {1, data1};
+  std::array<std::uint8_t, mp::DataMessage::kMaxDataLen - 1> buf_too_small{};
+  std::array<std::uint8_t, mp::DataMessage::kMaxDataLen> buf_just_right{};
+  const std::array<std::uint8_t, mp::DataMessage::kMaxDataLen + 1>
+      buf_too_big{};
+
+  mp::DataMessage mrx{2};
+
+  /* Act */
+  const mp::CodecError err_ts = mtx.serialize(buf_too_small);
+  const mp::CodecError err_jr1 = mtx.serialize(buf_just_right);
+  const mp::CodecError err_tb = mrx.deserialize(buf_too_big);
+  const mp::CodecError err_jr2 = mrx.deserialize(buf_just_right);
+
+  /* Assert */
+  EXPECT_EQ(err_jr1, mp::CodecError::Ok);
+  EXPECT_EQ(err_jr2, mp::CodecError::Ok);
+  EXPECT_EQ(err_ts, mp::CodecError::BufferTooSmall);
+  EXPECT_EQ(err_tb, mp::CodecError::InvalidLength);
+  EXPECT_EQ(mrx.serialized_size(), mtx.payload().size());
+  EXPECT_TRUE(std::ranges::equal(mrx.payload(), data1));
 }
