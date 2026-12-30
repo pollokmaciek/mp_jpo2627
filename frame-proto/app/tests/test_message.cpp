@@ -11,6 +11,7 @@
 
 #include "message/cmd_message.hpp"
 #include "message/ack_message.hpp"
+#include "message/ctrl_message.hpp"
 #include "message/message.hpp"
 
 TEST(CmdMessageTest, SerializeBytes) {
@@ -145,4 +146,35 @@ TEST(MessageTest, Polymorphism) {
 
   check_via_base(cmd, mp::MessageType::Cmd, 4);
   check_via_base(ack, mp::MessageType::Ack, 2);
+}
+
+TEST(CtrlMessageTest, RoundTrip) {
+  /* Arrange */
+  const mp::CtrlMessage ctrltx{1, mp::CtrlId::Ping};
+  std::array<std::uint8_t, 1> buf{};
+  mp::CtrlMessage ctrlrx{2};
+
+  /* Act */
+  const mp::CodecError err1 = ctrltx.serialize(buf);
+  const mp::CodecError err2 = ctrlrx.deserialize(buf);
+
+  /* Assert */
+  EXPECT_EQ(err1, mp::CodecError::Ok);
+  EXPECT_EQ(err2, mp::CodecError::Ok);
+  EXPECT_EQ(ctrlrx.id, ctrltx.id);
+}
+
+TEST(CtrlMessageTest, Validation) {
+  /* Arrange */
+  const std::array<std::uint8_t, 2> inv_len = {0x01, 0x02};
+  const std::array<std::uint8_t, 1> inv_arg = {0xA1};
+  mp::CtrlMessage ctrl {7, mp::CtrlId::Pong};
+
+  /* Act */
+  const mp::CodecError err1 = ctrl.deserialize(inv_len);
+  const mp::CodecError err2 = ctrl.deserialize(inv_arg);
+
+  /* Assert */
+  EXPECT_EQ(err1, mp::CodecError::InvalidLength);
+  EXPECT_EQ(err2, mp::CodecError::InvalidArg);
 }

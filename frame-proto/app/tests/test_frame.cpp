@@ -11,6 +11,7 @@
 
 #include "message/cmd_message.hpp"
 #include "message/ack_message.hpp"
+#include "message/ctrl_message.hpp"
 #include "message/message.hpp"
 
 #include "frame/frame_codec.hpp"
@@ -269,4 +270,37 @@ TEST(FrameTest, ParserFsmValidation) {
   EXPECT_EQ(ack_cnt, 1);
   EXPECT_EQ(crc_err_cnt, 1);
   EXPECT_EQ(arg_err_cnt, 1);
+}
+
+TEST(FrameTest, CtrlCmdFraming) {
+  /* Arrange */
+  const mp::CtrlMessage ctrltx {7, mp::CtrlId::Pong};
+  std::array<std::uint8_t, mp::FrameCodec::kMaxFrameSize> buf{};
+
+  mp::FrameParser parser;
+  mp::ParseStatusInfo ret{};
+  mp::AnyMessage msgrx;
+
+  std::uint8_t cnt{0};
+
+  /* Act */
+  mp::EncodeResult enc = mp::FrameCodec::encode(ctrltx, buf);
+  const std::size_t total_written = enc.bytes_written;
+
+  for (std::size_t i = 0; i < total_written; i++) {
+    ret = parser.feed(buf[i], msgrx);
+    if (ret.status == mp::ParseStatus::FrameReady) {
+      if (auto *ctrlrx = std::get_if<mp::CtrlMessage>(&msgrx)) {
+        EXPECT_EQ(ctrlrx->id, ctrltx.id);
+        EXPECT_EQ(ctrlrx->seq, ctrltx.seq);
+        cnt++;
+      } else {
+        ADD_FAILURE();
+      }
+    }
+  }
+
+  /* Assert */
+  EXPECT_EQ(enc.error, mp::CodecError::Ok);
+  EXPECT_EQ(cnt, 1);
 }
