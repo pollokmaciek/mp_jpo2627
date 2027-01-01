@@ -4,7 +4,6 @@ idf_component_register(
     REQUIRES 
         freertos
         core
-        pool
 )
 
 if(TARGET ${COMPONENT_LIB})

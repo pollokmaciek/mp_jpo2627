@@ -3,29 +3,21 @@
  */
 #pragma once
 
+#include "i_pool.hpp"
+
 #include <array>
 #include <atomic>
 #include <bit>
 #include <cstddef>
-#include <cstdint>
 
 namespace mp {
 
-enum class PoolError : std::uint8_t {
-  Ok = 0x00,
-  InvalidArg = 0x01,
-  InvalidState = 0x02,
-  Busy = 0x03,
-  Failed = 0x04,
-};
-
-struct PoolSlot {
-  std::uint8_t id{0};
-  std::span<std::uint8_t> data{};
-};
-
-template <std::size_t SlotSize, std::size_t SlotCount> class Pool {
+template <std::size_t SlotSize, std::size_t SlotCount>
+class Pool : public IPool {
 public:
+  static_assert(SlotSize > 0, "SlotSize must be > 0");
+  static_assert(SlotCount > 0 && SlotCount <= 32, "SlotCount must be 1..32");
+
   Pool() = default;
   ~Pool() = default;
 
@@ -34,7 +26,7 @@ public:
   Pool(Pool &&) = delete;
   Pool &operator=(Pool &&) = delete;
 
-  PoolError acquire(PoolSlot &out) {
+  PoolError acquire(PoolSlot &out) override {
     std::uint32_t expected = m_mask.load(std::memory_order_relaxed);
     while (1) {
       const std::uint32_t free = (~expected) & kValidMask;
@@ -55,7 +47,7 @@ public:
     }
   }
 
-  PoolError release(std::uint8_t slot_id) {
+  PoolError release(std::uint8_t slot_id) override {
     if (slot_id >= SlotCount) {
       return PoolError::InvalidArg;
     }
@@ -76,12 +68,10 @@ public:
     }
   }
 
-  bool is_free(std::uint8_t slot_id) const;
-
 private:
   static constexpr std::uint32_t kValidMask =
       (SlotCount == 32) ? 0xFFFFFFFFU : ((std::uint32_t{1} << SlotCount) - 1);
-  std::array<std::array<std::uint8_t, SlotSize>, SlotCount> m_pool;
+  std::array<std::array<std::uint8_t, SlotSize>, SlotCount> m_pool{};
   std::atomic<std::uint32_t> m_mask{0};
 };
 

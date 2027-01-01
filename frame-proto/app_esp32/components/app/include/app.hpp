@@ -4,13 +4,13 @@
 #pragma once
 
 #include "app_config.hpp"
-#include "pool.hpp"
 
 #include "frame/frame_parser.hpp"
 #include "message/cmd_message.hpp"
 #include "message/ctrl_message.hpp"
 #include "message/data_message.hpp"
 #include "message/message.hpp"
+#include "pool/i_pool.hpp"
 
 #include <array>
 #include <cstddef>
@@ -35,14 +35,15 @@ enum class AppError : std::uint8_t {
 struct AppConfig {
   // Mock &mock;
   // Pwm &pwm;
-  Pool &pool_a2m;
-  Pool &pool_m2a;
+  IPool &pool_a2m;
+  IPool &pool_m2a;
 };
 
 struct AppDiag {
   std::uint32_t rx_frames{0};
   std::uint32_t tx_frames{0};
   std::uint32_t frame_errors{0};
+  std::uint32_t pool_errors{0};
 };
 
 enum class AppCmdId : std::uint8_t {
@@ -52,6 +53,7 @@ enum class AppCmdId : std::uint8_t {
 
 struct AppCmd {
   AppCmdId id{AppCmdId::None};
+  std::uint8_t slot_id{0};
   std::span<const std::uint8_t> args{};
 };
 
@@ -87,12 +89,12 @@ private:
   StaticTask_t m_task_tcb{};
   TaskHandle_t m_task_h{nullptr};
 
-  AppDiag m_diag;
+  AppDiag m_diag{};
 
   // Mock *m_mock;
   // Pwm *m_pwm;
-  Pool *m_pool_m2a;
-  Pool *m_pool_a2m;
+  IPool *m_pool_m2a{nullptr};
+  IPool *m_pool_a2m{nullptr};
 
   FrameParser m_parser{};
   AnyMessage m_rx_msg{};

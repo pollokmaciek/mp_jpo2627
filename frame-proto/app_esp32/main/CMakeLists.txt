@@ -3,8 +3,7 @@ idf_component_register(
     INCLUDE_DIRS "."
     REQUIRES
         app
-        pool
-        
+        core
 )
 if(TARGET ${COMPONENT_LIB})
     target_compile_features(${COMPONENT_LIB} PRIVATE cxx_std_20)

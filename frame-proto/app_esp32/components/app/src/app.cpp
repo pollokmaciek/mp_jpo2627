@@ -81,6 +81,7 @@ void App::handle_cmd(const AppCmd &cmd) {
     for (const std::uint8_t byte : cmd.args) {
       ret = m_parser.feed(byte, m_rx_msg);
       if (ret.status == ParseStatus::FrameReady) {
+        m_diag.rx_frames++;
         if (auto *rx_cmd = std::get_if<CmdMessage>(&m_rx_msg)) {
           handle_cmd_message(*rx_cmd);
         } else if (auto *rx_ack = std::get_if<AckMessage>(&m_rx_msg)) {
@@ -95,7 +96,10 @@ void App::handle_cmd(const AppCmd &cmd) {
       }
     }
 
-    // Mock Release - notify
+    const PoolError release_err = m_pool_m2a->release(cmd.slot_id);
+    if (release_err != PoolError::Ok) {
+      m_diag.pool_errors++;
+    }
     break;
   }
   }
