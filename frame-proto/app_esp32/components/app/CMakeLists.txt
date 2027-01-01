@@ -2,6 +2,9 @@ idf_component_register(
     SRCS "src/app.cpp"
     INCLUDE_DIRS "include"
     REQUIRES 
+        freertos
+        core
+        pool
 )
 
 if(TARGET ${COMPONENT_LIB})

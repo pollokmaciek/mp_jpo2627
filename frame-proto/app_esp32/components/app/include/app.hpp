@@ -4,6 +4,7 @@
 #pragma once
 
 #include "app_config.hpp"
+#include "pool.hpp"
 
 #include "frame/frame_parser.hpp"
 #include "message/cmd_message.hpp"
@@ -34,6 +35,8 @@ enum class AppError : std::uint8_t {
 struct AppConfig {
   // Mock &mock;
   // Pwm &pwm;
+  Pool &pool_a2m;
+  Pool &pool_m2a;
 };
 
 struct AppDiag {
@@ -88,6 +91,8 @@ private:
 
   // Mock *m_mock;
   // Pwm *m_pwm;
+  Pool *m_pool_m2a;
+  Pool *m_pool_a2m;
 
   FrameParser m_parser{};
   AnyMessage m_rx_msg{};

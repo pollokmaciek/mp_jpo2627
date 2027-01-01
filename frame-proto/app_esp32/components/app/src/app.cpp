@@ -2,11 +2,6 @@
  * @file app.cpp
  */
 #include "app.hpp"
-#include "frame/frame_parser.hpp"
-#include "message/ack_message.hpp"
-#include "message/cmd_message.hpp"
-#include "message/data_message.hpp"
-#include <cstddef>
 
 namespace mp {
 
@@ -18,9 +13,14 @@ AppError App::init(const AppConfig &cfg) {
   m_parser.reset();
   m_diag = {};
 
-  m_q = xQueueCreateStatic(kAppQueueLen, sizeof(AppEvent), m_q_storage.data(),
+  m_pool_a2m = &cfg.pool_a2m;
+  m_pool_m2a = &cfg.pool_m2a;
+
+  m_q = xQueueCreateStatic(kAppQueueLen, sizeof(AppCmd), m_q_storage.data(),
                            &m_q_cb);
   if (m_q == nullptr) {
+    m_pool_a2m = nullptr;
+    m_pool_m2a = nullptr;
     return AppError::Fail;
   }
 
@@ -28,7 +28,7 @@ AppError App::init(const AppConfig &cfg) {
 }
 
 AppError App::start() {
-  if (m_q == nullptr) {
+  if (m_q == nullptr || m_pool_a2m == nullptr || m_pool_m2a == nullptr) {
     return AppError::InvalidState;
   }
   if (m_task_h != nullptr) {
@@ -36,12 +36,13 @@ AppError App::start() {
   }
 
   m_task_h = xTaskCreateStaticPinnedToCore(
-      &App::app_task, "app_task", m_app_stack.size(), this, kAppTaskPrio,
+      &App::app_task, "app_task", m_task_stack.size(), this, kAppTaskPrio,
       m_task_stack.data(), &m_task_tcb, kAppTaskCore);
 
-  if (task_h == nullptr) {
+  if (m_task_h == nullptr) {
     return AppError::Fail;
   }
+  return AppError::Ok;
 }
 
 void App::handle_cmd_message(const CmdMessage &m) {
