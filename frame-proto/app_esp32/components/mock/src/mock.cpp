@@ -22,6 +22,22 @@ constexpr auto kMessage = std::to_array<const Message *>({
 
 } /* namespace */
 
+void Mock::write_timer_cb(TimerHandle_t timer) {
+  if (timer == nullptr) {
+    return;
+  }
+
+  auto *self = static_cast<Mock *>(pvTimerGetTimerID(timer));
+  if (self == nullptr || self->m_q == nullptr) {
+    return;
+  }
+
+  const MockCmd cmd{
+      .id = MockCmdId::WriteFrame,
+  };
+  (void)xQueueSend(self->m_q, &cmd, 0);
+}
+
 MockError Mock::init(const MockConfig &cfg) {
   if (m_q != nullptr) {
     return MockError::InvalidState;
@@ -45,11 +61,36 @@ MockError Mock::init(const MockConfig &cfg) {
     m_on_tx_ctx = nullptr;
     return MockError::Fail;
   }
+
+  const TickType_t period_ticks = pdMS_TO_TICKS(kMockTxPeriodMs);
+  if (period_ticks == 0) {
+    vQueueDelete(m_q);
+    m_q = nullptr;
+    m_pool_a2m = nullptr;
+    m_pool_m2a = nullptr;
+    m_on_tx = nullptr;
+    m_on_tx_ctx = nullptr;
+    return MockError::InvalidArg;
+  }
+
+  m_timer_h = xTimerCreateStatic("mock_tx_timer", period_ticks, pdTRUE, this,
+                                 &Mock::write_timer_cb, &m_timer_cb);
+  if (m_timer_h == nullptr) {
+    vQueueDelete(m_q);
+    m_q = nullptr;
+    m_pool_a2m = nullptr;
+    m_pool_m2a = nullptr;
+    m_on_tx = nullptr;
+    m_on_tx_ctx = nullptr;
+    return MockError::Fail;
+  }
+
   return MockError::Ok;
 }
 
 MockError Mock::start() {
-  if (m_q == nullptr || m_pool_a2m == nullptr || m_pool_m2a == nullptr) {
+  if (m_q == nullptr || m_pool_a2m == nullptr || m_pool_m2a == nullptr ||
+      m_timer_h == nullptr) {
     return MockError::InvalidState;
   }
   if (m_task_h != nullptr) {
@@ -63,6 +104,11 @@ MockError Mock::start() {
   if (m_task_h == nullptr) {
     return MockError::Fail;
   }
+
+  if (xTimerStart(m_timer_h, pdMS_TO_TICKS(50)) != pdPASS) {
+    return MockError::Fail;
+  }
+
   return MockError::Ok;
 }
 
@@ -82,7 +128,7 @@ bool Mock::app_on_tx_cb(void *ctx, std::uint8_t slot_id,
 }
 
 void Mock::handle_cmd_message(const CmdMessage &m) {
-  MOCK_LOGI("cmd message recv=%d", m.id);
+  MOCK_LOGI("cmd message recv=%u", static_cast<unsigned>(m.id));
 }
 
 void Mock::handle_ack_message(const AckMessage &m) {
@@ -91,7 +137,7 @@ void Mock::handle_ack_message(const AckMessage &m) {
 }
 
 void Mock::handle_ctrl_message(const CtrlMessage &m) {
-  MOCK_LOGI("ctrl message recv=%d", m.id);
+  MOCK_LOGI("ctrl message recv=%u", static_cast<unsigned>(m.id));
 }
 
 void Mock::handle_data_message(const DataMessage &m) {

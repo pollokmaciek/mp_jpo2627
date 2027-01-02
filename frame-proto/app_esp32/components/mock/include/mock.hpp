@@ -24,6 +24,7 @@ constexpr UBaseType_t kMockTaskPrio = 3;
 constexpr BaseType_t kMockTaskCore = 0;
 
 constexpr std::size_t kMockQueueLen = 12;
+constexpr std::uint32_t kMockTxPeriodMs = 1000U;
 
 enum class MockError : std::uint8_t {
   Ok = 0x00,
@@ -110,5 +111,10 @@ private:
 
   MockDiag m_diag{};
   std::uint8_t m_tx_idx{0};
+
+  static void write_timer_cb(TimerHandle_t timer);
+
+  StaticTimer_t m_timer_cb{};
+  TimerHandle_t m_timer_h{nullptr};
 };
 } /* namespace mp */

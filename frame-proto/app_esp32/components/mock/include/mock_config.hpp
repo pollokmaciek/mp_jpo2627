@@ -10,6 +10,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/task.h>
+#include <freertos/timers.h>
 
 #define MOCK_LOG_TAG "mock"
 #define MOCK_DEBUG 1
