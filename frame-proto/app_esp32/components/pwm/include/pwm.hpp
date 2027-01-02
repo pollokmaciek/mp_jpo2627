@@ -15,6 +15,7 @@ struct PwmChannelConfig {
   std::uint8_t timer{0};
   std::uint32_t freq_hz{5000};
   std::uint8_t resolution_bits{8};
+  bool idle_high{false};
 };
 
 enum class PwmChannelState : std::uint8_t {
@@ -35,12 +36,20 @@ public:
 
   PwmError init(const PwmChannelConfig &cfg);
 
+  PwmError enable() override;
+  PwmError disable() override;
+
   PwmError set_duty(std::uint8_t duty) override;
-  std::uint8_t get_duty() const override { return m_duty; }
+  std::uint8_t duty() const override { return m_duty; }
+  std::uint8_t channel() const override { return m_channel; }
 
 private:
+  PwmError apply_duty(std::uint8_t duty);
+
   std::uint8_t m_duty{0};
   std::uint8_t m_channel{0};
+  std::uint8_t m_resolution_bits{8};
+  bool m_idle_high{false};
   PwmChannelState m_state{PwmChannelState::Init};
 };
 
