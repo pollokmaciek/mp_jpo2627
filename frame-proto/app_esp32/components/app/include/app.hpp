@@ -4,7 +4,6 @@
 #pragma once
 
 #include "app_config.hpp"
-#include "mock.hpp"
 
 #include "frame/frame_parser.hpp"
 #include "message/cmd_message.hpp"
@@ -32,11 +31,15 @@ enum class AppError : std::uint8_t {
   Fail,
 };
 
+using AppTxCallback = bool (*)(void *ctx, std::uint8_t slot_id,
+                               std::span<const std::uint8_t> frame);
+
 struct AppConfig {
-  Mock &mock;
   // Pwm &pwm;
   IPool &pool_a2m;
   IPool &pool_m2a;
+  AppTxCallback on_tx{nullptr};
+  void *on_tx_ctx{nullptr};
 };
 
 struct AppDiag {
@@ -79,6 +82,8 @@ private:
   static void app_task(void *arg);
 
   void handle_cmd(const AppCmd &cmd);
+  void write_frame(const Message &msg);
+
   void handle_cmd_message(const CmdMessage &m);
   void handle_ack_message(const AckMessage &m);
   void handle_ctrl_message(const CtrlMessage &m);
@@ -94,10 +99,12 @@ private:
 
   AppDiag m_diag{};
 
-  // Mock *m_mock;
   // Pwm *m_pwm;
   IPool *m_pool_m2a{nullptr};
   IPool *m_pool_a2m{nullptr};
+  AppTxCallback m_on_tx{nullptr};
+  void *m_on_tx_ctx{nullptr};
+  std::uint8_t m_tx_seq{0};
 
   FrameParser m_parser{};
   AnyMessage m_rx_msg{};

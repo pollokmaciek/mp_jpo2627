@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "src/app.cpp"
+    SRCS "src/mock.cpp"
     INCLUDE_DIRS "include"
     REQUIRES 
         freertos

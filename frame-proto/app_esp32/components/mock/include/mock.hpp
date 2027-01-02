@@ -3,8 +3,13 @@
  */
 #pragma once
 
+#include "mock_config.hpp"
+
 #include "frame/frame_parser.hpp"
+#include "message/ack_message.hpp"
 #include "message/cmd_message.hpp"
+#include "message/ctrl_message.hpp"
+#include "message/data_message.hpp"
 #include "pool/i_pool.hpp"
 
 #include <array>
@@ -37,7 +42,7 @@ enum class MockCmdId : std::uint8_t {
 struct MockCmd {
   MockCmdId id{MockCmdId::None};
   std::uint8_t slot_id{0};
-  std::span<std::uint8_t> args{};
+  std::span<const std::uint8_t> args{};
 };
 
 struct MockDiag {
@@ -67,10 +72,13 @@ public:
   Mock(Mock &&) = delete;
   Mock &operator=(Mock &&) = delete;
 
-  MockError send_cmd(const MockCmd &cmd, std::uint32_t timeout_ms = 0);
-
   MockError init(const MockConfig &cfg);
   MockError start();
+
+  static bool app_on_tx_cb(void *ctx, std::uint8_t slot_id,
+                           std::span<const std::uint8_t> frame);
+
+  MockDiag diag() const { return m_diag; }
 
 private:
   static void mock_task(void *arg);

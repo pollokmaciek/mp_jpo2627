@@ -2,6 +2,11 @@
  * @file app.cpp
  */
 #include "app.hpp"
+#include "frame/frame_codec.hpp"
+#include "message/ack_message.hpp"
+#include "message/ctrl_message.hpp"
+#include "message/message.hpp"
+#include "pool/i_pool.hpp"
 
 namespace mp {
 
@@ -15,12 +20,16 @@ AppError App::init(const AppConfig &cfg) {
 
   m_pool_a2m = &cfg.pool_a2m;
   m_pool_m2a = &cfg.pool_m2a;
+  m_on_tx = cfg.on_tx;
+  m_on_tx_ctx = cfg.on_tx_ctx;
 
   m_q = xQueueCreateStatic(kAppQueueLen, sizeof(AppCmd), m_q_storage.data(),
                            &m_q_cb);
   if (m_q == nullptr) {
     m_pool_a2m = nullptr;
     m_pool_m2a = nullptr;
+    m_on_tx = nullptr;
+    m_on_tx_ctx = nullptr;
     return AppError::Fail;
   }
 
@@ -45,7 +54,58 @@ AppError App::start() {
   return AppError::Ok;
 }
 
+bool App::mock_on_tx_cb(void *ctx, std::uint8_t slot_id,
+                        std::span<const std::uint8_t> frame) {
+  auto *self = static_cast<App *>(ctx);
+  if (self == nullptr || self->m_q == nullptr) {
+    return false;
+  }
+
+  const AppCmd cmd{
+      .id = AppCmdId::ReadFrame,
+      .slot_id = slot_id,
+      .args = frame,
+  };
+  return xQueueSend(self->m_q, &cmd, 0) == pdTRUE;
+}
+
+void App::write_frame(const Message &msg) {
+  if (m_pool_a2m == nullptr || m_on_tx == nullptr) {
+    return;
+  }
+
+  PoolSlot slot{};
+  const PoolError pool_err = m_pool_a2m->acquire(slot);
+  if (pool_err != PoolError::Ok) {
+    m_diag.pool_errors++;
+    APP_LOGE("slot acquire failed=%u", static_cast<unsigned>(pool_err));
+    return;
+  }
+
+  const EncodeResult enc = FrameCodec::encode(msg, slot.data);
+  if (enc.error != CodecError::Ok) {
+    m_diag.frame_errors++;
+    APP_LOGE("encode failed=%u", static_cast<unsigned>(enc.error));
+    if (m_pool_a2m->release(slot.id) != PoolError::Ok) {
+      m_diag.pool_errors++;
+    }
+    return;
+  }
+
+  const bool sent =
+      m_on_tx(m_on_tx_ctx, slot.id, slot.data.first(enc.bytes_written));
+  if (!sent) {
+    m_diag.pool_errors++;
+    if (m_pool_a2m->release(slot.id) != PoolError::Ok) {
+      m_diag.pool_errors++;
+    }
+    return;
+  }
+  m_diag.tx_frames++;
+}
+
 void App::handle_cmd_message(const CmdMessage &m) {
+  APP_LOGI("cmd message recv=%u", static_cast<unsigned>(m.id));
   switch (m.id) {
   case CmdId::Set: {
     break;
@@ -57,12 +117,21 @@ void App::handle_cmd_message(const CmdMessage &m) {
     break;
   }
   }
+
+  const AckMessage ack{m_tx_seq++, m.seq, AckId::Ok};
+  write_frame(ack);
 }
-void App::handle_ack_message(const AckMessage &m) {}
+
+void App::handle_ack_message(const AckMessage &m) {
+  APP_LOGI("ack message recv=%u", static_cast<unsigned>(m.id));
+}
 
 void App::handle_ctrl_message(const CtrlMessage &m) {
+  APP_LOGI("ctrl message recv=%u", static_cast<unsigned>(m.id));
   switch (m.id) {
   case CtrlId::Ping: {
+    const CtrlMessage ctrl{m_tx_seq++, CtrlId::Pong};
+    write_frame(ctrl);
     break;
   }
   default:
@@ -70,7 +139,9 @@ void App::handle_ctrl_message(const CtrlMessage &m) {
   }
 }
 
-void App::handle_data_message(const DataMessage &m) {}
+void App::handle_data_message(const DataMessage &m) {
+  APP_LOGI("data message recv");
+}
 
 void App::handle_cmd(const AppCmd &cmd) {
   switch (cmd.id) {
@@ -112,6 +183,7 @@ void App::app_task(void *arg) {
     return;
   }
 
+  APP_LOGI("task started");
   AppCmd cmd{};
 
   while (1) {
