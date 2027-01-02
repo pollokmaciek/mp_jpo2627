@@ -3,6 +3,7 @@ idf_component_register(
     INCLUDE_DIRS "."
     REQUIRES
         app
+        mock
         core
 )
 if(TARGET ${COMPONENT_LIB})

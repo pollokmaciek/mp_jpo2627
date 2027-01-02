@@ -4,12 +4,12 @@
 #pragma once
 
 #include "app_config.hpp"
+#include "mock.hpp"
 
 #include "frame/frame_parser.hpp"
 #include "message/cmd_message.hpp"
 #include "message/ctrl_message.hpp"
 #include "message/data_message.hpp"
-#include "message/message.hpp"
 #include "pool/i_pool.hpp"
 
 #include <array>
@@ -33,7 +33,7 @@ enum class AppError : std::uint8_t {
 };
 
 struct AppConfig {
-  // Mock &mock;
+  Mock &mock;
   // Pwm &pwm;
   IPool &pool_a2m;
   IPool &pool_m2a;
@@ -69,6 +69,9 @@ public:
 
   AppError init(const AppConfig &cfg);
   AppError start();
+
+  static void mock_on_tx_cb(void *ctx, std::uint8_t slot_id,
+                            std::span<const std::uint8_t> frame);
 
   AppDiag diag() const { return m_diag; }
 

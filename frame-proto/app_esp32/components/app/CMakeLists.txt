@@ -4,6 +4,7 @@ idf_component_register(
     REQUIRES 
         freertos
         core
+        mock
 )
 
 if(TARGET ${COMPONENT_LIB})
