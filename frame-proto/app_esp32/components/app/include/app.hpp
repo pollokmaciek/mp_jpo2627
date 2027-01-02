@@ -70,7 +70,7 @@ public:
   AppError init(const AppConfig &cfg);
   AppError start();
 
-  static void mock_on_tx_cb(void *ctx, std::uint8_t slot_id,
+  static bool mock_on_tx_cb(void *ctx, std::uint8_t slot_id,
                             std::span<const std::uint8_t> frame);
 
   AppDiag diag() const { return m_diag; }

@@ -46,7 +46,7 @@ struct MockDiag {
   std::uint32_t pool_errors{0};
 };
 
-using MockTxCallback = void (*)(void *ctx, std::uint8_t slot_id,
+using MockTxCallback = bool (*)(void *ctx, std::uint8_t slot_id,
                                 std::span<const std::uint8_t> frame);
 
 struct MockConfig {
@@ -75,6 +75,7 @@ private:
   static void mock_task(void *arg);
 
   void handle_cmd(const MockCmd &cmd);
+  void handle_read_frame(const MockCmd &cmd);
   void handle_write_frame();
 
   std::array<std::uint8_t, kMockQueueLen * sizeof(MockCmd)> m_q_storage{};
