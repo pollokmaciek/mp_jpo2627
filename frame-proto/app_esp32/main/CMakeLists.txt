@@ -4,6 +4,7 @@ idf_component_register(
     REQUIRES
         app
         mock
+        pwm
         core
 )
 if(TARGET ${COMPONENT_LIB})
