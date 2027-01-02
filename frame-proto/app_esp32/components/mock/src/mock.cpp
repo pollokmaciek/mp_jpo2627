@@ -22,9 +22,37 @@ constexpr auto kMessage = std::to_array<const Message *>({
     &kCmd1,
     &kCmd2,
     &kCtrl1,
-})
+});
 
 } /* namespace */
+
+void handle_cmd_message(const CmdMessage &m) {}
+
+void handle_ack_message(const AckMessage &m);
+void handle_ctrl_message(const CtrlMessage &m);
+void handle_data_message(const DataMessage &m);
+
+void Mock::handle_read_frame(const MockCmd *cmd) {
+  ParseStatusInfo ret{};
+  for (const std::uint8_t byte : cmd.args) {
+    ret = m_parser.feed(byte, m_rx_msg);
+
+    if (ret.status == ParseStatus::FrameReady) {
+      m_diag.rx_frames++;
+      if (auto *rx_cmd = std::get_if<CmdMessage>(&m_rx_msg)) {
+        handle_cmd_message(*rx_cmd);
+      } else if (auto *rx_ack = std::get_if<AckMessage>(&m_rx_msg)) {
+        handle_ack_message(*rx_ack);
+      } else if (auto *rx_ctrl = std::get_if<CtrlMessage>(&m_rx_msg)) {
+        handle_ctrl_message(*rx_ctrl);
+      } else if (auto *rx_data = std::get_if<DataMessage>(&m_rx_msg)) {
+        handle_data_message(*rx_data);
+      }
+    } else if (ret.status == ParseStatus::Error) {
+      m_diag.frame_errors++;
+    }
+  }
+}
 
 void Mock::handle_write_frame() {
   if (m_pool_m2a == nullptr || m_on_tx == nullptr) {

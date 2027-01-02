@@ -4,6 +4,7 @@
 #pragma once
 
 #include "frame/frame_parser.hpp"
+#include "message/cmd_message.hpp"
 #include "pool/i_pool.hpp"
 
 #include <array>
@@ -36,7 +37,7 @@ enum class MockCmdId : std::uint8_t {
 struct MockCmd {
   MockCmdId id{MockCmdId::None};
   std::uint8_t slot_id{0};
-  std::span<std::uint8_t> arg{};
+  std::span<std::uint8_t> args{};
 };
 
 struct MockDiag {
@@ -78,6 +79,11 @@ private:
   void handle_read_frame(const MockCmd &cmd);
   void handle_write_frame();
 
+  void handle_cmd_message(const CmdMessage &m);
+  void handle_ack_message(const AckMessage &m);
+  void handle_ctrl_message(const CtrlMessage &m);
+  void handle_data_message(const DataMessage &m);
+
   std::array<std::uint8_t, kMockQueueLen * sizeof(MockCmd)> m_q_storage{};
   StaticQueue_t m_q_cb{};
   QueueHandle_t m_q{nullptr};
@@ -95,5 +101,6 @@ private:
   FrameParser m_parser{};
 
   MockDiag m_diag{};
+  std::uint8_t m_tx_idx{0};
 };
 } /* namespace mp */
